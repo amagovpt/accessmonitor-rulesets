@@ -53,7 +53,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
     jest.clearAllMocks();
   });
 
-  it('Pipeline Completa: Deve processar report com falhas, acumular elementos e calcular score com penalização proporcional', () => {
+  it('Pipeline Completa: Deve processar report com falhas, acumular elementos e calcular score com penalização proporcional',   async () => {
     const mockReport: unknown = {
       system: { page: { dom: { html: '<html><body>...</body></html>' } } },
       modules: {
@@ -68,7 +68,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
       }
     };
 
-    const mappingResult = processEvaluation(mockReport as QualwebReport);
+    const mappingResult = await processEvaluation(mockReport as QualwebReport);
 
     expect(mappingResult.elementCounters['img']).toBe(10); // baseNode contou os resultados totais
     expect(mappingResult.elementCounters['img_fail']).toBe(4); // incrementElement funcionou
@@ -82,7 +82,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
     expect(finalScore).toEqual({"conform": "0@0@0", "score": "6.0", "totalTests": 1});
   });
 
-  it('Pipeline Completa: Deve processar report 100% passed e retornar score 10.0', () => {
+  it('Pipeline Completa: Deve processar report 100% passed e retornar score 10.0', async () => {
     const mockReport: unknown = {
       system: { page: { dom: { html: '<html></html>' } } },
       modules: {
@@ -97,7 +97,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
       }
     };
 
-    const mappingResult = processEvaluation(mockReport as QualwebReport);
+    const mappingResult = await processEvaluation(mockReport as QualwebReport);
     
     // Asserção intermédia
     expect(mappingResult.elementCounters['page_pass']).toBe(1); // markPresent

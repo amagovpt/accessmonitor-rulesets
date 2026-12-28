@@ -28,6 +28,9 @@ export interface EvaluationProcessingResult {
     };
 }
 
+// Not setImmediate: it does not exist in browsers
+const letPendingTasksRun = () => new Promise(resolve => setTimeout(resolve, 0));
+
 export function processDefaultHandler(assertion: Assertion, config: RuleConfig, evaluation: EvaluationAccumulator) {
   const { metadata, results: ruleResults = [] } = assertion;
   const outcome = metadata.outcome;
@@ -48,12 +51,12 @@ export function processDefaultHandler(assertion: Assertion, config: RuleConfig, 
   }
 }
 
-export function processEvaluation(evaluation: QualwebReport): EvaluationProcessingResult {
+export async function processEvaluation(evaluation: QualwebReport): Promise<EvaluationProcessingResult> {
   const accumulator = new EvaluationAccumulator();
 
   const metadata: ExtractedEvaluationContext = extractEvaluationContext(evaluation);
 
-  const processModule = (moduleName: ModuleSectionType) => {
+  const processModule = async (moduleName: ModuleSectionType) => {
     const assertions = evaluation.modules[moduleName]?.assertions || {};
     const ruleIds = Object.keys(assertions);
     const length = ruleIds.length;
@@ -71,11 +74,13 @@ export function processEvaluation(evaluation: QualwebReport): EvaluationProcessi
         processDefaultHandler(assertion, config, accumulator);
       }
     }
+
+    await letPendingTasksRun();
   };
 
-  processModule("act-rules");
-  processModule("wcag-techniques");
-  processModule("best-practices");
+  await processModule("act-rules");
+  await processModule("wcag-techniques");
+  await processModule("best-practices");
   
   const { elements, results, nodes, metrics } = accumulator;
   const rawHtml = evaluation.system.page.dom.html;

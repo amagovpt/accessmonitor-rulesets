@@ -141,7 +141,7 @@ describe('QualWeb Rules Engine Mapping', () => {
   });
 
   describe('getElementsMapping', () => {
-    it('should route assertions to custom handler for QW-ACT-R1 and default handler for QW-ACT-R2', () => {
+    it('should route assertions to custom handler for QW-ACT-R1 and default handler for QW-ACT-R2', async () => {
       const mockReport: any = {
         system: { page: { dom: { html: '<!DOCTYPE html><html><head></head><body></body></html>' } } },
         modules: {
@@ -162,7 +162,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         },
       };
 
-      const result = processEvaluation(mockReport);
+      const result = await processEvaluation(mockReport);
 
       expect(result.html.html).toBe('<!DOCTYPE html><html><head></head><body></body></html>');
       
