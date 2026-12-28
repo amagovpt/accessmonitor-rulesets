@@ -25,9 +25,14 @@ export function calculateTotalElements(dictionary: Record<string, number>): numb
     return 0;
   }
   
-  return Object.values(dictionary).reduce((sum, count) => sum + (count ?? 0), 0);
+  let sum = 0;
+  for (const key in dictionary) {
+    if (Object.prototype.hasOwnProperty.call(dictionary, key)) {
+      sum += dictionary[key] ?? 0;
+    }
+  }
+  return sum;
 }
-
 /*
  * Parses a raw date string safely into an ISO 8601 UTC string.
  * Falls back to the current date if the input is invalid or missing.
@@ -38,12 +43,6 @@ function parseSafeIsoDate(rawDate?: string): string {
   return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 }
 
-/**
- * Calculates the total sum of instances from a frequency map.
- */
-function calculateFrequencySum(frequencies: Record<string, number>): number {
-  return Object.values(frequencies).reduce((acc, count) => acc + count, 0);
-}
 /**
  * Extracts evaluation context including page metadata and DOM telemetry from a Qualweb report.
  */
@@ -56,7 +55,7 @@ export function extractEvaluationContext(report: QualwebReport): ExtractedEvalua
   const roles = counterData?.roles ?? {};
 
   const totalHtmlTags = Object.keys(tags).length > 0 
-    ? calculateFrequencySum(tags) 
+    ? calculateTotalElements(tags) 
     : (pageDom?.elementCount ?? 0);
 
   const metadata: PageMetadata = {
