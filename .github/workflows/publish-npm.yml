@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - 'src/tests-metadata.ts'
+      - 'src/data/tests-metadata.ts'
       - '.changeset/**'
   workflow_dispatch: 
 

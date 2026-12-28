@@ -1,40 +1,9 @@
 import { generateScore, ScoreCalculators } from '../src/scoring/scoring';
-import { ruleset } from '../src/tests-metadata';
+import { ruleset } from '../src/data/tests-metadata';
 import { describe, it, expect, jest } from '@jest/globals';
-import { TestKey, TestName } from '../src/types';
+import { TestKey, TestName } from '../src/types/rules';
 
-jest.mock('../src/tests-metadata', () => ({
-  ruleset: {
-    'TEST_PROP': {
-      type: 'prop',
-      score: 10,
-      trust: '1',
-      dis: { '5': 1 }, 
-      elem: 'all_elements',
-      test: 'error_elements'
-    },
-    'TEST_DECR': {
-      type: 'decr',
-      score: 10,
-      trust: '0.8',
-      dis: { '10': 1 }, 
-      top: 5,
-      steps: 2,
-      test: 'error_elements'
-    },
-    'TEST_BINARY': {
-      type: 'true',
-      score: 10,
-      trust: '1',
-      dis: { '2': 1 }, 
-      elem: 'all_elements'
-    },
-    'TEST_WARNING': {
-      result: 'warning',
-      type: 'true'
-    }
-  }
-}));
+jest.mock('../src/data/tests-metadata', () => require('./mocks/score-system.ruleset'));
 
 describe('Scoring Engine - Unit Tests', () => {
 
@@ -95,6 +64,7 @@ describe('Scoring Engine - Unit Tests', () => {
       const results = { 'TEST_PROP': '...', 'TEST_BINARY': '...' } as Partial<Record<TestKey, string>>;;
       const elementCounters = {
         'all_elements': 100,
+        'ok_elements': 1,
         'error_elements': 50 
       } as Partial<Record<TestName, number>>;
 
@@ -118,7 +88,7 @@ describe('Scoring Engine - Unit Tests', () => {
 
     it('should update the results dictionary with the formatted score string', () => {
       const results = { 'TEST_BINARY': 'initial' } as Partial<Record<TestKey, string>>;
-      const elementCounters = { 'all_elements': 1 } as Partial<Record<TestName, number>>;
+      const elementCounters = { 'all_elements': 1, 'ok_elements': 1 } as Partial<Record<TestName, number>>;
 
       const summary = generateScore(results, elementCounters);
 

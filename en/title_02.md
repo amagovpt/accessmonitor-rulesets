@@ -9,7 +9,7 @@ level: "A"
 trust: "1"
 ref: "H25"
 scs: "2.4.2"
-dis: "52112 "
+dis: "52112"
 result: "failed"
 ---
 

@@ -6,8 +6,8 @@ import {
   incrementMetric,
   markPresentMetric,
   addResult,
-} from '../src/assertion.handler'; 
-import { TestKey } from '../src/types';
+} from '../src/mappings/assertion.handler'; 
+import { TestKey } from '../src/types/rules';
 import { TestResult } from '../src/types/qualweb';
 
 describe('Assertion Handlers', () => {

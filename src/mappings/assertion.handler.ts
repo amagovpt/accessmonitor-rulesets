@@ -1,5 +1,5 @@
-import { TestKey } from "./types";
-import { TestResult } from "./types/qualweb";
+import { TestKey } from "../types/rules";
+import { TestResult } from "../types/qualweb";
 
 
 export function registerNode(

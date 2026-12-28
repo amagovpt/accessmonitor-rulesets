@@ -565,5 +565,8 @@ export interface Translation {
 
 export interface ProcessedHtmlReport {
   html: string;
+  /** UTF-8 bytes of "html" */
   pageSize: number;
+  /** UTF-8 bytes of the HTML before cleaning, as the legacy measures it */
+  rawPageSize: number;
 }

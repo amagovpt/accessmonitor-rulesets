@@ -10,11 +10,12 @@ import {
   markPresentMetric,
   addResult,
   registerNode,
-} from '../src/assertion.handler';
-import { getRuleMetadata } from '../src/metadata/ruleset-repository';
+} from '../src/mappings/assertion.handler';
+import { EvaluationAccumulator } from '../src/mappings/evaluation-accumulator';
+import { getRuleMetadata } from '../src/data/rule-repository';
 
 // Mock assertion mutators
-jest.mock('../src/assertion.handler', () => ({
+jest.mock('../src/mappings/assertion.handler', () => ({
   incrementElement: jest.fn(),
   incrementMetric: jest.fn(),
   markPresent: jest.fn(),
@@ -24,34 +25,9 @@ jest.mock('../src/assertion.handler', () => ({
 }));
 
 // Mock ruleset matching your real TestRegistry schema
-jest.mock('../src/tests-metadata', () => ({
-  ruleset: {
-    a_01a: {
-      type: 'true',
-      elem: 'a',
-      test: 'aSkipFirst',
-      score: 10,
-      level: 'A',
-      trust: '0.7',
-      ref: 'G1',
-      scs: ['2.4.1'],
-      dis: '43522',
-      result: 'warning',
-    },
-  },
-}));
+jest.mock('../src/data/tests-metadata', () => require('./mocks/mapper.ruleset'));
 
-jest.mock('../src/mappings/ruleset.mapping', () => ({
-  DOMAIN_MAPPING: {
-    'QW-ACT-R1': {
-      hasCustomHandler: true,
-    },
-    'QW-ACT-R2': {
-      failed: { key: 'lang_03', name: 'langNo', type: 'occurrence' },
-      passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
-    },
-  },
-}));
+jest.mock('../src/mappings/ruleset.mapping', () => require('./mocks/mapper.mapping'));
 
 const mockCustomHandler = jest.fn();
 jest.mock('../src/mappings/custom-ruleset.mapping', () => ({
@@ -87,10 +63,8 @@ describe('QualWeb Rules Engine Mapping', () => {
 
   describe('processDefaultHandler', () => {
     it('should process QW-ACT-R2 failed outcome (occurrence type)', () => {
-      const elements: Record<string, number> = {};
-      const results: Record<string, string> = {};
-      const nodes: Record<string, object[]> = {};
-      const metrics: Record<string, number> = {};
+      const evaluation = new EvaluationAccumulator();
+      const { elements, results, nodes, metrics } = evaluation;
 
       const assertion: any = {
         metadata: { outcome: 'failed', failed: 2, passed: 0, warning: 0 },
@@ -105,7 +79,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
       };
 
-      processDefaultHandler(assertion, config, elements, results, nodes, metrics);
+      processDefaultHandler(assertion, config, evaluation);
 
       expect(incrementElement).toHaveBeenCalledWith(elements, 'langNo', 2);
       expect(incrementMetric).toHaveBeenCalledWith(metrics, 'lang_03', 2);
@@ -117,10 +91,8 @@ describe('QualWeb Rules Engine Mapping', () => {
     });
 
     it('should process QW-ACT-R2 passed outcome (occurrence type)', () => {
-      const elements: Record<string, number> = {};
-      const results: Record<string, string> = {};
-      const nodes: Record<string, object[]> = {};
-      const metrics: Record<string, number> = {};
+      const evaluation = new EvaluationAccumulator();
+      const { elements, results, nodes, metrics } = evaluation;
 
       const assertion: any = {
         metadata: { outcome: 'passed', failed: 0, passed: 1, warning: 0 },
@@ -132,7 +104,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
       };
 
-      processDefaultHandler(assertion, config, elements, results, nodes, metrics);
+      processDefaultHandler(assertion, config, evaluation);
 
       expect(incrementElement).toHaveBeenCalledWith(elements, 'lang', 1);
       expect(incrementMetric).toHaveBeenCalledWith(metrics, 'lang_01', 1);
@@ -144,7 +116,7 @@ describe('QualWeb Rules Engine Mapping', () => {
   });
 
   describe('getElementsMapping', () => {
-    it('should route assertions to custom handler for QW-ACT-R1 and default handler for QW-ACT-R2', () => {
+    it('should route assertions to custom handler for QW-ACT-R1 and default handler for QW-ACT-R2', async () => {
       const mockReport: any = {
         system: { page: { dom: { html: '<!DOCTYPE html><html><head></head><body></body></html>' } } },
         modules: {
@@ -165,7 +137,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         },
       };
 
-      const result = processEvaluation(mockReport);
+      const result = await processEvaluation(mockReport);
 
       expect(result.html.html).toBe('<!DOCTYPE html><html><head></head><body></body></html>');
       

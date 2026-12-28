@@ -1,4 +1,4 @@
-import { TechsRegistry } from './types';
+import { TechsRegistry } from '../types/rules';
 
 export const techniques: TechsRegistry = {
   C12: 'Utilizar percentagem para tamanhos de letra',

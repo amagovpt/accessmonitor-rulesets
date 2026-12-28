@@ -10,7 +10,9 @@ const config: Config = {
       tsconfig: 'tsconfig.json',
     }],
   },
-
+  transformIgnorePatterns: [
+    'node_modules/(?!htmlparser2)'
+  ],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.d.ts',
