@@ -11,6 +11,7 @@ import {
   addResult,
   registerNode,
 } from '../src/mappings/assertion.handler';
+import { EvaluationAccumulator } from '../src/mappings/evaluation-accumulator';
 import { getRuleMetadata } from '../src/data/rule-repository';
 
 // Mock assertion mutators
@@ -87,10 +88,8 @@ describe('QualWeb Rules Engine Mapping', () => {
 
   describe('processDefaultHandler', () => {
     it('should process QW-ACT-R2 failed outcome (occurrence type)', () => {
-      const elements: Record<string, number> = {};
-      const results: Record<string, string> = {};
-      const nodes: Record<string, object[]> = {};
-      const metrics: Record<string, number> = {};
+      const evaluation = new EvaluationAccumulator();
+      const { elements, results, nodes, metrics } = evaluation;
 
       const assertion: any = {
         metadata: { outcome: 'failed', failed: 2, passed: 0, warning: 0 },
@@ -105,7 +104,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
       };
 
-      processDefaultHandler(assertion, config, elements, results, nodes, metrics);
+      processDefaultHandler(assertion, config, evaluation);
 
       expect(incrementElement).toHaveBeenCalledWith(elements, 'langNo', 2);
       expect(incrementMetric).toHaveBeenCalledWith(metrics, 'lang_03', 2);
@@ -117,10 +116,8 @@ describe('QualWeb Rules Engine Mapping', () => {
     });
 
     it('should process QW-ACT-R2 passed outcome (occurrence type)', () => {
-      const elements: Record<string, number> = {};
-      const results: Record<string, string> = {};
-      const nodes: Record<string, object[]> = {};
-      const metrics: Record<string, number> = {};
+      const evaluation = new EvaluationAccumulator();
+      const { elements, results, nodes, metrics } = evaluation;
 
       const assertion: any = {
         metadata: { outcome: 'passed', failed: 0, passed: 1, warning: 0 },
@@ -132,7 +129,7 @@ describe('QualWeb Rules Engine Mapping', () => {
         passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
       };
 
-      processDefaultHandler(assertion, config, elements, results, nodes, metrics);
+      processDefaultHandler(assertion, config, evaluation);
 
       expect(incrementElement).toHaveBeenCalledWith(elements, 'lang', 1);
       expect(incrementMetric).toHaveBeenCalledWith(metrics, 'lang_01', 1);

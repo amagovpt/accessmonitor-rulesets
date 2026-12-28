@@ -1,398 +1,173 @@
-import { incrementElement, addResult, registerNode, markPresent, incrementMetric, markPresentMetric } from "../mappings/assertion.handler";
-import { QualWebRuleID,Assertion } from "../types/qualweb";
+import { EvaluationAccumulator } from "./evaluation-accumulator";
+import { TestKey, TestName } from "../types/rules";
+import { QualWebRuleID, Assertion, TestResult, Verdict } from "../types/qualweb";
 
-export interface ProcessingContext {
-  elements: Record<string, number>;
-  results: Record<string, string>;
-  nodes: Record<string, unknown[]>;
-  metrics: Record<string, number>;
+export type CustomRuleHandler = (assertion: Assertion, evaluation: EvaluationAccumulator) => void;
+
+type ResultFilter = (result: TestResult) => boolean;
+type CountedOutcome = "passed" | "failed" | "warning";
+
+interface Step {
+  test: TestKey;
+  counter: TestName;
+  match: ResultFilter;
+  outcomes?: Verdict[];
+  /** "matches" (default) does nothing without matches; an outcome name takes the number from the metadata */
+  count?: "matches" | "presence" | CountedOutcome;
+  evidence?: false;
 }
 
-export type CustomRuleHandler = (assertion: Assertion, ctx: ProcessingContext) => void;
+const code = (...codes: string[]): ResultFilter => (r) => codes.includes(r.resultCode);
+const verdict = (...verdicts: Verdict[]): ResultFilter => (r) => verdicts.includes(r.verdict);
 
+function runStep(step: Step, assertion: Assertion, evaluation: EvaluationAccumulator): void {
+  const { metadata, results = [] } = assertion;
+  if (step.outcomes && !step.outcomes.includes(metadata.outcome)) return;
+
+  const count = step.count ?? "matches";
+  const matches = results.filter(step.match);
+  if (count === "matches" && matches.length === 0) return;
+
+  const evidence = step.evidence === false ? [] : matches;
+  if (count === "presence") {
+    evaluation.presence(step.test, step.counter, evidence);
+  } else {
+    evaluation.occurrence(step.test, step.counter, count === "matches" ? matches.length : metadata[count], evidence);
+  }
+}
+
+const steps = (...list: Step[]): CustomRuleHandler => (assertion, evaluation) => {
+  for (const step of list) runStep(step, assertion, evaluation);
+};
+
+const counting = (before: CustomRuleHandler, ...list: Step[]): CustomRuleHandler => (assertion, evaluation) => {
+  before(assertion, evaluation);
+  steps(...list)(assertion, evaluation);
+};
 
 export const CUSTOM_HANDLERS: Partial<Record<QualWebRuleID, CustomRuleHandler>> = {
-  // ACT Rules - Custom Handlers
-  "QW-ACT-R1": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: ruleResults = [] } = assertion;
+  "QW-ACT-R1": steps(
+    { test: "title_02", counter: "titleNo", match: code("F1"), outcomes: ["failed"], evidence: false },
+    { test: "title_03", counter: "titleNull", match: code("F2"), outcomes: ["failed"] },
+    { test: "title_06", counter: "titleOk", match: verdict("passed"), outcomes: ["passed"], count: "passed" },
+  ),
+
+  "QW-ACT-R4": steps(
+    { test: "meta_01", counter: "metaRefresh", match: code("F1") },
+    { test: "meta_02", counter: "metaRedir", match: code("F2") },
+  ),
+
+  "QW-ACT-R6": (assertion, evaluation) => {
+    const { metadata, results = [] } = assertion;
+
+    steps(
+      { test: "inp_img_01a", counter: "inpImgAltYes", match: verdict("passed"), outcomes: ["passed"], count: "presence" },
+      { test: "inp_img_01b", counter: "inpImgAltNo", match: verdict("failed"), outcomes: ["failed"], count: "failed" },
+    )(assertion, evaluation);
 
     if (metadata.outcome === "failed") {
-      const noTitle = ruleResults.filter((r) => r.resultCode === "F1");
-      if (noTitle.length !== 0) {
-        incrementElement(elements, "titleNo", noTitle.length);
-        incrementMetric(metrics, "title_02", noTitle.length);
-        addResult(results, "title_02");
-        registerNode(nodes, "titleNo");
-      }
-
-      const titleEmpty = ruleResults.filter((r) => r.resultCode === "F2");
-      if (titleEmpty.length !== 0) {
-        incrementElement(elements, "titleNull", titleEmpty.length);
-        incrementMetric(metrics, "title_03", titleEmpty.length);
-        addResult(results, "title_03");
-        registerNode(nodes, "titleNull", titleEmpty);
-      }
-    } else if (metadata.outcome === "passed") {
-      incrementElement(elements, "titleOk", metadata.passed);
-      incrementMetric(metrics, "title_06", metadata.passed);
-      addResult(results, "title_06");
-      const passedItems = ruleResults.filter((r) => r.verdict === "passed");
-      registerNode(nodes, "titleOk", passedItems);
+      evaluation.overrideCounter("inp_img_01b", results.filter((r) => r.verdict !== "inapplicable").length);
     }
   },
 
-  "QW-ACT-R4": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: ruleResults = [] } = assertion;
+  "QW-ACT-R17": counting(
+    ({ results = [] }, evaluation) => evaluation.countElements("img", results.length),
+    { test: "img_01a", counter: "imgAlt", match: verdict("passed"), outcomes: ["passed"], count: "presence" },
+    { test: "img_01b", counter: "imgAltNo", match: verdict("failed"), outcomes: ["failed"], count: "failed" },
+    { test: "img_02", counter: "imgAltNull", match: code("P1") },
+  ),
 
-    const failRefresh = ruleResults.filter((r) => r.resultCode === "F1");
-    if (failRefresh.length !== 0) {
-      incrementElement(elements, "metaRefresh", failRefresh.length);
-      incrementMetric(metrics, "meta_01", failRefresh.length);
-      addResult(results, "meta_01");
-      registerNode(nodes, "metaRefresh", failRefresh);
+  "QW-WCAG-T1": steps(
+    { test: "area_01b", counter: "areaAltNo", match: verdict("failed"), outcomes: ["failed"], count: "failed" },
+    { test: "area_01a", counter: "areaAltYes", match: verdict("passed", "warning"), outcomes: ["passed", "warning"], count: "presence" },
+  ),
+
+  "QW-WCAG-T3": steps(
+    { test: "field_02", counter: "fieldNoForm", match: code("W1") },
+    { test: "field_01", counter: "fieldLegNo", match: code("F1", "F2") },
+  ),
+
+  "QW-WCAG-T6": steps(
+    { test: "ehandler_03", counter: "ehandBoth", match: verdict("passed") },
+    { test: "ehandler_02", counter: "ehandBothNo", match: verdict("failed") },
+  ),
+
+  "QW-WCAG-T9": (assertion, evaluation) => {
+    const missingH1 = (assertion.results ?? []).filter(code("F3"));
+    if (missingH1.length > 0) {
+      // "h1" is not counted: the heading is missing, QW-BP28 counts the existing ones
+      evaluation.flag("hx_01c");
+      evaluation.addEvidence("h1", missingH1);
     }
 
-    const failRedirect = ruleResults.filter((r) => r.resultCode === "F2");
-    if (failRedirect.length !== 0) {
-      incrementElement(elements, "metaRedir", failRedirect.length);
-      incrementMetric(metrics, "meta_02", failRedirect.length);
-      addResult(results, "meta_02");
-      registerNode(nodes, "metaRedir", failRedirect);
+    steps({ test: "hx_03", counter: "hxSkip", match: code("F1") })(assertion, evaluation);
+  },
+
+  "QW-WCAG-T17": steps(
+    { test: "label_02", counter: "labelPosNo", match: verdict("failed") },
+    { test: "label_02b", counter: "labelPosWarn", match: verdict("warning") },
+  ),
+
+  "QW-WCAG-T20": steps({ test: "a_05", counter: "aTitleMatch", match: code("F2") }),
+
+  "QW-WCAG-T25": steps({ test: "scope_01", counter: "scopeNo", match: code("F2", "F3") }),
+
+  "QW-BP1": steps(
+    { test: "hx_01a", counter: "hxNone", match: verdict("failed"), outcomes: ["failed"], count: "presence" },
+    { test: "hx_01b", counter: "hx", match: verdict("warning"), outcomes: ["warning"], count: "warning" },
+  ),
+
+  "QW-BP9": (assertion, evaluation) => {
+    if (assertion.metadata.passed > 0) {
+      steps({ test: "table_01", counter: "tableLayoutCaption", match: verdict("passed"), count: "passed" })(assertion, evaluation);
     }
   },
 
-  "QW-ACT-R6": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: ruleResults = [] } = assertion;
+  "QW-BP10": steps(
+    { test: "layout_01b", counter: "layoutElem", match: verdict("failed"), outcomes: ["failed"], count: "failed" },
+    { test: "layout_01a", counter: "layoutElemNo", match: verdict("passed"), outcomes: ["passed"], count: "presence", evidence: false },
+  ),
 
-    if (metadata.outcome === "passed") {
-      markPresent(elements, "inpImgAltYes");
-      markPresentMetric(metrics, "inp_img_01a");
-      addResult(results, "inp_img_01a");
-      const passedItems = ruleResults.filter((r) => r.verdict === "passed");
-      registerNode(nodes, "inpImgAltYes", passedItems);
-    } else if (metadata.outcome === "failed") {
-      incrementElement(elements, "inpImgAltNo", metadata.failed);
-      incrementMetric(metrics, "inp_img_01b", metadata.failed);
-      addResult(results, "inp_img_01b");
+  "QW-BP17": (assertion, evaluation) => {
+    const { metadata, results } = assertion;
 
-      const failedItems = ruleResults.filter((r) => r.verdict === "failed");
-      registerNode(nodes, "inpImgAltNo", failedItems);
-
-      const applicableCount = ruleResults.filter((r) => r.verdict !== "inapplicable").length;
-      elements["inp_img_01b"] = applicableCount;
-    }
-  },
-  "QW-ACT-R17": (assertion, { elements, results, nodes,metrics}) => {
-    const { metadata, results: ruleResults = [] } = assertion;
-
-    incrementElement(elements, "img", ruleResults.length);
-
-    if (metadata.outcome === "passed") {
-      markPresentMetric(metrics, "img_01a");
-      markPresent(elements, "imgAlt");
-      addResult(results, "img_01a");
-
-      const passedItems = ruleResults.filter((r) => r.verdict === "passed");
-      registerNode(nodes, "imgAlt", passedItems);
-    } else if (metadata.outcome === "failed") {
-      incrementElement(elements, "imgAltNo", metadata.failed);
-      incrementMetric(metrics, "img_01b", metadata.failed);
-      addResult(results, "img_01b");
-
-      const failedItems = ruleResults.filter((r) => r.verdict === "failed");
-      registerNode(nodes, "imgAltNo", failedItems);
-    }
-
-    const imgEmptyAlt = ruleResults.filter((r) => r.resultCode === "P1");
-    if (imgEmptyAlt.length > 0) {
-      incrementElement(elements, "imgAltNull", imgEmptyAlt.length);
-      incrementMetric(metrics, "img_02", imgEmptyAlt.length);
-      addResult(results, "img_02");
-      registerNode(nodes, "imgAltNull", imgEmptyAlt);
-    }
-  },
-  /// WCAG TECHNIQUES - Custom Handlers
-  "QW-WCAG-T1": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: techniqueResults = [] } = assertion;
+    evaluation.countElements("a", results.length);
 
     if (metadata.outcome === "failed") {
-      incrementElement(elements, "areaAltNo", metadata.failed);
-      incrementMetric(metrics, "area_01b", metadata.failed);
-      addResult(results, "area_01b");
-      registerNode(
-        nodes,
-        "areaAltNo",
-        techniqueResults.filter((r) => r.verdict === "failed")
-      );
-    } else if (
-      metadata.outcome === "passed" ||
-      metadata.outcome === "warning"
-    ) {
-      markPresentMetric(metrics, "area_01a");
-      markPresent(elements, "areaAltYes");
-      addResult(results, "area_01a");
-      registerNode(
-        nodes,
-        "areaAltYes",
-        techniqueResults.filter(
-          (r) => r.verdict === "passed" || r.verdict === "warning"
-        )
-      );
-    }
-  },
-
-  "QW-WCAG-T3": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const outsideFieldset = techniqueResults.filter(
-      (r) => r.resultCode === "W1"
-    );
-    if (outsideFieldset.length !== 0) {
-      incrementMetric(metrics, "field_02", outsideFieldset.length);
-      incrementElement(elements, "fieldNoForm", outsideFieldset.length);
-      addResult(results, "field_02");
-      registerNode(nodes, "fieldNoForm", outsideFieldset);
-    }
-
-    const fieldsetNoLegend = techniqueResults.filter(
-      (r) => r.resultCode === "F1" || r.resultCode === "F2"
-    );
-    if (fieldsetNoLegend.length !== 0) {
-      incrementMetric(metrics, "field_01", fieldsetNoLegend.length);
-      incrementElement(elements, "fieldLegNo", fieldsetNoLegend.length);
-      addResult(results, "field_01");
-      registerNode(nodes, "fieldLegNo", fieldsetNoLegend);
-    }
-  },
-
-  "QW-WCAG-T6": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const passed = techniqueResults.filter((r) => r.verdict === "passed");
-    if (passed.length > 0) {
-      incrementElement(elements, "ehandBoth", passed.length);
-      incrementMetric(metrics, "ehandler_03", passed.length);
-      addResult(results, "ehandler_03");
-      registerNode(nodes, "ehandBoth", passed);
-    }
-
-    const failed = techniqueResults.filter((r) => r.verdict === "failed");
-    if (failed.length > 0) {
-      incrementElement(elements, "ehandBothNo", failed.length);
-      incrementMetric(metrics, "ehandler_02", failed.length);
-      addResult(results, "ehandler_02");
-      registerNode(nodes, "ehandBothNo", failed);
-    }
-  },
-  "QW-WCAG-T9": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const failsH1Results = techniqueResults.filter(
-      (r) => r.resultCode === "F3"
-    );
-    if (failsH1Results.length > 0) {
-      markPresentMetric(metrics, "hx_01c");
-      addResult(results, "hx_01c");
-      registerNode(nodes, "h1", failsH1Results);
-    }
-
-    const incorrectOrderResults = techniqueResults.filter(
-      (r) => r.resultCode === "F1"
-    );
-    if (incorrectOrderResults.length > 0) {
-      incrementElement(elements, "hxSkip", incorrectOrderResults.length);
-      incrementMetric(metrics, "hx_03", incorrectOrderResults.length);
-      addResult(results, "hx_03");
-      registerNode(nodes, "hxSkip", incorrectOrderResults);
-    }
-  },
-
-  "QW-WCAG-T17": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const incorrectLabelResults = techniqueResults.filter(
-      (r) => r.verdict === "failed"
-    );
-    const warningLabelResults = techniqueResults.filter(
-      (r) => r.verdict === "warning"
-    );
-
-    if (incorrectLabelResults.length > 0) {
-      incrementElement(elements, "labelPosNo", incorrectLabelResults.length);
-      incrementMetric(metrics, "label_02", incorrectLabelResults.length);
-      addResult(results, "label_02");
-      registerNode(nodes, "labelPosNo", incorrectLabelResults);
-    }
-
-    if (warningLabelResults.length > 0) {
-      incrementElement(elements, "labelPosWarn", warningLabelResults.length);
-      incrementMetric(metrics, "label_02b", warningLabelResults.length);
-      addResult(results, "label_02b");
-      registerNode(nodes, "labelPosWarn", warningLabelResults);
-    }
-  },
-  "QW-WCAG-T20": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const titleMatchResults = techniqueResults.filter(
-      (r) => r.resultCode === "F2"
-    );
-    if (titleMatchResults.length > 0) {
-      incrementElement(elements, "aTitleMatch", titleMatchResults.length);
-      incrementMetric(metrics, "a_05", titleMatchResults.length);
-      addResult(results, "a_05");
-      registerNode(nodes, "aTitleMatch", titleMatchResults);
-    }
-  },
-  "QW-WCAG-T25": (assertion, { elements, results, nodes, metrics }) => {
-    const { results: techniqueResults = [] } = assertion;
-
-    const incorrectScope = techniqueResults.filter(
-      (r) => r.resultCode === "F2" || r.resultCode === "F3"
-    );
-    if (incorrectScope.length > 0) {
-      incrementElement(elements, "scopeNo", incorrectScope.length);
-      incrementMetric(metrics, "scope_01", incorrectScope.length);
-      addResult(results, "scope_01");
-      registerNode(nodes, "scopeNo", incorrectScope);
-    }
-  },
-
-  // BEST PRACTICES: Custom Handlers
-  "QW-BP1": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: techniqueResults = [] } = assertion;
-
-    if (metadata.outcome === "failed") {
-      markPresent(elements, "hxNone");
-      markPresentMetric(metrics, "hx_01a");
-      addResult(results, "hx_01a");
-      registerNode(
-        nodes,
-        "hxNone",
-        techniqueResults.filter((r) => r.verdict === "failed")
-      );
-    } else if (metadata.outcome === "warning") {
-      incrementElement(elements, "hx", metadata.warning);
-      incrementMetric(metrics, "hx_01b", metadata.warning);
-      addResult(results, "hx_01b");
-      registerNode(
-        nodes,
-        "hx",
-        techniqueResults.filter((r) => r.verdict === "warning")
-      );
-    }
-  },
-
-  "QW-BP9": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: techniqueResults = [] } = assertion;
-
-    if (metadata.passed > 0) {
-      incrementElement(elements, "tableLayoutCaption", metadata.passed);
-      incrementMetric(metrics, "table_01", metadata.passed);
-      addResult(results, "table_01");
-      registerNode(
-        nodes,
-        "tableLayoutCaption",
-        techniqueResults.filter((r) => r.verdict === "passed")
-      );
-    }
-  },
-  "QW-BP10": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: techniqueResults = [] } = assertion;
-
-    if (metadata.outcome === "failed") {
-      incrementElement(elements, "layoutElem", metadata.failed);
-      incrementMetric(metrics, "layout_01b", metadata.failed);
-      addResult(results, "layout_01b");
-      registerNode(
-        nodes,
-        "layoutElem",
-        techniqueResults.filter((r) => r.verdict === "failed")
-      );
-    } else if (metadata.outcome === "passed") {
-      markPresent(elements, "layoutElemNo");
-      markPresentMetric(metrics, "layout_01a");
-      addResult(results, "layout_01a");
-      registerNode(
-        nodes,
-        "layoutElemNo"
-      );
-    }
-  },
-  "QW-BP17": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: ruleResults } = assertion;
-
-    incrementElement(elements, "a", ruleResults.length);
-
-    if (metadata.outcome === "failed") {
-      addResult(results, "a_04");
-      markPresentMetric(metrics, "a_04");
-      registerNode(nodes, "a", []);
-
-      incrementElement(elements, "aSkipNo", metadata.failed);
-      incrementMetric(metrics, "a_02a", metadata.failed);
-      addResult(results, "a_02a");
-      registerNode(
-        nodes,
-        "aSkipNo",
-        ruleResults.filter((r) => r.verdict === "failed"),
-      );
+      evaluation.flag("a_04");
+      evaluation.addEvidence("a");
+      evaluation.occurrence("a_02a", "aSkipNo", metadata.failed, results.filter(verdict("failed")));
       return;
     }
 
-    registerNode(nodes, "a", ruleResults);
-
-    if (metadata.outcome === "warning") {
-      incrementElement(elements, "aSkip", metadata.warning);
-      incrementMetric(metrics, "a_02b", metadata.warning);
-      addResult(results, "a_02b");
-      registerNode(
-        nodes,
-        "aSkip",
-        ruleResults.filter((r) => r.verdict === "warning"),
-      );
-    }
+    evaluation.addEvidence("a", results);
+    steps({ test: "a_02b", counter: "aSkip", match: verdict("warning"), outcomes: ["warning"], count: "warning" })(assertion, evaluation);
   },
-  "QW-BP28": (assertion, { elements, results, nodes, metrics }) => {
-    const { metadata, results: techniqueResults = [] } = assertion;
+
+  "QW-BP28": (assertion, evaluation) => {
+    const { metadata, results = [] } = assertion;
 
     if (metadata.outcome === "passed") {
-      incrementElement(elements, "h1", metadata.passed);
-      incrementMetric(metrics, "heading_03", metadata.passed);
-      incrementElement(elements, "onlyOneh1", metadata.passed);
-      addResult(results, "heading_03");
-      registerNode(
-        nodes,
-        "onlyOneh1",
-        techniqueResults.filter((r) => r.verdict === "passed")
-      );
-    } else if (metadata.outcome === "failed") {
-      const hasMissingH1 = techniqueResults.filter((r) => r.resultCode === "F1");
-      if (hasMissingH1.length !== 0) {
-        incrementElement(elements, "h1", 0);
-        incrementElement(elements, "notOneh1", 0);
-        markPresentMetric(metrics, "heading_04");
-        addResult(results, "heading_04");
-      }
-
-      const multipleH1 = techniqueResults.filter((r) => r.resultCode === "F2");
-      if (multipleH1.length !== 0) {
-        incrementElement(
-          elements,
-          "h1",
-          metadata.passed + metadata.failed
-        );
-        incrementElement(elements, "notOneh1", metadata.failed);
-        markPresentMetric(metrics, "heading_04");
-        // Legacy counts the failing h1 (notOneh1), not the rule
-        metrics["heading_04"] = metadata.failed;
-        addResult(results, "heading_04");
-        registerNode(
-          nodes,
-          "notOneh1",
-          multipleH1
-        );
-      }
+      evaluation.countElements("h1", metadata.passed);
+      evaluation.occurrence("heading_03", "onlyOneh1", metadata.passed, results.filter(verdict("passed")));
+      return;
     }
-  }
+    if (metadata.outcome !== "failed") return;
+
+    if (results.some(code("F1"))) {
+      evaluation.countElements("h1", 0);
+      evaluation.countElements("notOneh1", 0);
+      evaluation.flag("heading_04");
+    }
+
+    const multipleH1 = results.filter(code("F2"));
+    if (multipleH1.length > 0) {
+      evaluation.countElements("h1", metadata.passed + metadata.failed);
+      evaluation.countElements("notOneh1", metadata.failed);
+      evaluation.flag("heading_04");
+      // Legacy counts the failing h1 (notOneh1), not the rule
+      evaluation.overrideOccurrences("heading_04", metadata.failed);
+      evaluation.addEvidence("notOneh1", multipleH1);
+    }
+  },
 };
