@@ -527,6 +527,15 @@ describe('HTML cleaning: stored HTML and size', () => {
   const bodyElements = (document: ReturnType<typeof parseDocument>) =>
     selectAll('body *', document).map((node: any) => `${node.name} ${JSON.stringify(node.attribs)}`);
 
+  it.each(fixtureFiles)('measures the HTML of %s before cleaning as the legacy does', (file) => {
+    const raw: string = loadFixture(file).system.page.dom.html;
+
+    const { pageSize, rawPageSize } = processHtmlReport(raw, {});
+
+    expect(rawPageSize).toBe(encodeURI(raw).split(/%..|./).length - 1);
+    expect(rawPageSize).toBeGreaterThan(pageSize);
+  });
+
   it.each(fixtureFiles)(
     'cleans only the head of the real page %s',
     (file) => {

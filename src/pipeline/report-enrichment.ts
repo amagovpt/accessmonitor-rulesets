@@ -2,11 +2,7 @@
 import * as htmlparser2 from 'htmlparser2';
 import * as CSSselect from 'css-select';
 import { DomUtils } from 'htmlparser2';
-
-export interface ProcessedHtmlReport {
-  html: string;
-  pageSize: number;
-}
+import { ProcessedHtmlReport } from '../types/rules';
 
 export function processHtmlReport(rawHtml: string, existingElems: Record<string, number>): ProcessedHtmlReport {
   let dom: any = [];
@@ -76,7 +72,7 @@ export function processHtmlReport(rawHtml: string, existingElems: Record<string,
   const sanitizedHtml = DomUtils.getOuterHTML(dom, { decodeEntities: false });
   const pageSize = calculatePageSize(sanitizedHtml);
 
-  return { html: sanitizedHtml, pageSize };
+  return { html: sanitizedHtml, pageSize, rawPageSize: calculatePageSize(rawHtml) };
 }
 
 /**
