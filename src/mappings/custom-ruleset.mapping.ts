@@ -191,7 +191,6 @@ export const CUSTOM_HANDLERS: Partial<Record<QualWebRuleID, CustomRuleHandler>> 
       (r) => r.resultCode === "F3"
     );
     if (failsH1Results.length > 0) {
-      markPresent(elements, "h1");
       markPresentMetric(metrics, "hx_01c");
       addResult(results, "hx_01c");
       registerNode(nodes, "h1", failsH1Results);
@@ -385,6 +384,8 @@ export const CUSTOM_HANDLERS: Partial<Record<QualWebRuleID, CustomRuleHandler>> 
         );
         incrementElement(elements, "notOneh1", metadata.failed);
         markPresentMetric(metrics, "heading_04");
+        // Legacy counts the failing h1 (notOneh1), not the rule
+        metrics["heading_04"] = metadata.failed;
         addResult(results, "heading_04");
         registerNode(
           nodes,
