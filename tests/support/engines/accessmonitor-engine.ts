@@ -1,4 +1,4 @@
-import { processEvaluation } from '../../src/pipeline/evaluation-processor';
+import { processEvaluation } from '../../../src/pipeline/evaluation-processor';
 import { EngineResult } from './types';
 
 export async function runAccessMonitor(evaluation: any): Promise<EngineResult> {

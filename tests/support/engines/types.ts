@@ -4,6 +4,5 @@ export interface EngineResult {
   elements: Record<string, unknown>;
   conformance: string;
   score: string;
-  /** Per rule "score@contribution" */
   ruleScores: Record<string, string>;
 }

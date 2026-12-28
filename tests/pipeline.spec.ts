@@ -3,46 +3,9 @@ import { processEvaluation } from '../src/pipeline/evaluation-processor';
 import { generateScore } from '../src/scoring/scoring';
 import { QualwebReport } from '../src/types/qualweb';
 
-jest.mock('../src/data/tests-metadata', () => ({
-  ruleset: {
-    'RULE_PROP_01': {
-      type: 'prop',
-      elem: 'img',
-      test: 'img_fail',
-      score: 10,
-      trust: '1',
-      dis: '5', // Weight calc: 1 * 5 = 5. Normalized = 5/5 = 1.
-      result: 'failed'
-    },
-    // Regra Binária: Passa (10) ou Falha (0)
-    'RULE_BIN_02': {
-      type: 'true',
-      elem: 'all',
-      test: 'page_fail',
-      score: 10,
-      trust: '1',
-      dis: '0000', 
-      result: 'passed'
-    }
-  }
-}));
+jest.mock('../src/data/tests-metadata', () => require('./mocks/pipeline.ruleset'));
 
-jest.mock('../src/mappings/ruleset.mapping', () => ({
-  DOMAIN_MAPPING: {
-    'QW-ACT-R1': {
-      baseNode: 'img',
-      hasCustomHandler: false,
-      failed: { type: 'occurrence', name: 'img_fail', key: 'RULE_PROP_01' },
-      passed: { type: 'occurrence', name: 'img_pass', key: 'RULE_PROP_01' }
-    },
-    'QW-ACT-R2': {
-      baseNode: 'html',
-      hasCustomHandler: false,
-      failed: { type: 'presence', name: 'page_fail', key: 'RULE_BIN_02' },
-      passed: { type: 'presence', name: 'page_pass', key: 'RULE_BIN_02' }
-    }
-  }
-}));
+jest.mock('../src/mappings/ruleset.mapping', () => require('./mocks/pipeline.mapping'));
 
 jest.mock('../src/mappings/custom-ruleset.mapping', () => ({
   CUSTOM_HANDLERS: {}

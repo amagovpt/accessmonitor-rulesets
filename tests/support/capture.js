@@ -11,9 +11,9 @@ const { BestPractices } = require('@qualweb/best-practices');
 const { Counter } = require('@qualweb/counter');
 
 const VERSIONS = Object.fromEntries(
-  Object.keys(require('../../../package.json').devDependencies)
+  Object.keys(require('../../package.json').devDependencies)
     .filter((name) => name.startsWith('@qualweb/'))
-    .map((name) => [name, require(join(__dirname, '../../../node_modules', name, 'package.json')).version]),
+    .map((name) => [name, require(join(__dirname, '../../node_modules', name, 'package.json')).version]),
 );
 
 const URLS = [

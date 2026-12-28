@@ -27,7 +27,7 @@
     "test": "jest --runInBand --detectOpenHandles",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "capture:fixtures": "node tests/parity/capture/capture.js"
+    "capture:fixtures": "node tests/support/capture.js"
   },
   "repository": {
     "type": "git",

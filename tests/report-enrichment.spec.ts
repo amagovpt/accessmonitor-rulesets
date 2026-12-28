@@ -1,13 +1,11 @@
 import { describe, it, expect } from '@jest/globals';
-import { readdirSync, readFileSync } from 'fs';
-import { join } from 'path';
-import { gunzipSync } from 'zlib';
 import { parseDocument } from 'htmlparser2';
 import { selectAll } from 'css-select';
 import {
   mergeElementCounters,
   processHtmlReport,
 } from '../src/pipeline/report-enrichment'; 
+import { fixtureFiles, loadFixture } from './support/load-fixtures';
 
 describe('HTML Report Processor Unit Tests', () => {
   describe('sanitizeDomTree', () => {
@@ -526,14 +524,13 @@ describe('HTML cleaning: stored HTML and size', () => {
     expect(pageSize).toBeGreaterThan(html.length);
   });
 
-  const FIXTURES = join(__dirname, 'parity', 'fixtures');
   const bodyElements = (document: ReturnType<typeof parseDocument>) =>
     selectAll('body *', document).map((node: any) => `${node.name} ${JSON.stringify(node.attribs)}`);
 
-  it.each(readdirSync(FIXTURES).filter((file) => file.endsWith('.json.gz')))(
+  it.each(fixtureFiles)(
     'cleans only the head of the real page %s',
     (file) => {
-      const report = JSON.parse(gunzipSync(readFileSync(join(FIXTURES, file))).toString('utf-8'));
+      const report = loadFixture(file);
       const raw: string = report.system.page.dom.html;
 
       const { html } = processHtmlReport(raw, {});

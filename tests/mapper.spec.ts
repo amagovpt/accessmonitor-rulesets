@@ -25,34 +25,9 @@ jest.mock('../src/mappings/assertion.handler', () => ({
 }));
 
 // Mock ruleset matching your real TestRegistry schema
-jest.mock('../src/data/tests-metadata', () => ({
-  ruleset: {
-    a_01a: {
-      type: 'true',
-      elem: 'a',
-      test: 'aSkipFirst',
-      score: 10,
-      level: 'A',
-      trust: '0.7',
-      ref: 'G1',
-      scs: ['2.4.1'],
-      dis: '43522',
-      result: 'warning',
-    },
-  },
-}));
+jest.mock('../src/data/tests-metadata', () => require('./mocks/mapper.ruleset'));
 
-jest.mock('../src/mappings/ruleset.mapping', () => ({
-  DOMAIN_MAPPING: {
-    'QW-ACT-R1': {
-      hasCustomHandler: true,
-    },
-    'QW-ACT-R2': {
-      failed: { key: 'lang_03', name: 'langNo', type: 'occurrence' },
-      passed: { key: 'lang_01', name: 'lang', type: 'occurrence' },
-    },
-  },
-}));
+jest.mock('../src/mappings/ruleset.mapping', () => require('./mocks/mapper.mapping'));
 
 const mockCustomHandler = jest.fn();
 jest.mock('../src/mappings/custom-ruleset.mapping', () => ({

@@ -1,5 +1,4 @@
-/** Synthetic QualWeb reports: every rule in every outcome, then random combinations (fixed seed). */
-import { DOMAIN_MAPPING } from '../../src/mappings/ruleset.mapping';
+import { DOMAIN_MAPPING } from '../../../src/mappings/ruleset.mapping';
 
 export interface ParityCase {
   name: string;
