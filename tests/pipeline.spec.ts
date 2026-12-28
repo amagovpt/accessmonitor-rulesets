@@ -11,7 +11,7 @@ jest.mock('../src/data/tests-metadata', () => ({
       test: 'img_fail',
       score: 10,
       trust: '1',
-      dis: { '5': 1 }, // Weight calc: 1 * 5 = 5. Normalized = 5/5 = 1.
+      dis: '5', // Weight calc: 1 * 5 = 5. Normalized = 5/5 = 1.
       result: 'failed'
     },
     // Regra Binária: Passa (10) ou Falha (0)
@@ -21,7 +21,7 @@ jest.mock('../src/data/tests-metadata', () => ({
       test: 'page_fail',
       score: 10,
       trust: '1',
-      dis: { '5': 1 }, 
+      dis: '0000', 
       result: 'passed'
     }
   }

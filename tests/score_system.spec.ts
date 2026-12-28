@@ -9,7 +9,7 @@ jest.mock('../src/data/tests-metadata', () => ({
       type: 'prop',
       score: 10,
       trust: '1',
-      dis: { '5': 1 }, 
+      dis: '5',
       elem: 'all_elements',
       test: 'error_elements'
     },
@@ -17,7 +17,7 @@ jest.mock('../src/data/tests-metadata', () => ({
       type: 'decr',
       score: 10,
       trust: '0.8',
-      dis: { '10': 1 }, 
+      dis: '55',
       top: 5,
       steps: 2,
       test: 'error_elements'
@@ -26,8 +26,9 @@ jest.mock('../src/data/tests-metadata', () => ({
       type: 'true',
       score: 10,
       trust: '1',
-      dis: { '2': 1 }, 
-      elem: 'all_elements'
+      dis: '000',
+      elem: 'all_elements',
+      test: 'ok_elements'
     },
     'TEST_WARNING': {
       result: 'warning',
@@ -95,6 +96,7 @@ describe('Scoring Engine - Unit Tests', () => {
       const results = { 'TEST_PROP': '...', 'TEST_BINARY': '...' } as Partial<Record<TestKey, string>>;;
       const elementCounters = {
         'all_elements': 100,
+        'ok_elements': 1,
         'error_elements': 50 
       } as Partial<Record<TestName, number>>;
 
@@ -118,7 +120,7 @@ describe('Scoring Engine - Unit Tests', () => {
 
     it('should update the results dictionary with the formatted score string', () => {
       const results = { 'TEST_BINARY': 'initial' } as Partial<Record<TestKey, string>>;
-      const elementCounters = { 'all_elements': 1 } as Partial<Record<TestName, number>>;
+      const elementCounters = { 'all_elements': 1, 'ok_elements': 1 } as Partial<Record<TestName, number>>;
 
       const summary = generateScore(results, elementCounters);
 

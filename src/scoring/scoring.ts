@@ -1,6 +1,7 @@
 import { ruleset } from "../data/tests-metadata";
 import { TestDefinition, TestKey, TestName } from "../types/rules";
 
+import { RuleWeight } from "./rule-weight";
 const SEPARATOR = "@";
 
 interface ScoreResult {
@@ -13,20 +14,11 @@ export interface ConformanceErrors {
   AA: number;
   AAA: number;
 }
-const calculateRuleWeight = (rule: TestDefinition): number => {
-  const distribution = rule.dis || {};
-  
-  return Object.entries(distribution)
-    .filter(([severity]) => Number.parseInt(severity) > 1)
-    .reduce((totalWeight, [severity]) => {
-      return totalWeight + (Number(rule.trust) * Number.parseInt(severity));
-    }, 0);
-};
 
 export const ScoreCalculators = {
   binary: (rule: TestDefinition): ScoreResult => ({
     score: rule.score,
-    weight: calculateRuleWeight(rule)
+    weight: RuleWeight.of(rule).value
   }),
 
   decrement: (rule: TestDefinition, errorCount: number): ScoreResult => {
@@ -34,14 +26,14 @@ export const ScoreCalculators = {
     const penalty = overflowErrors > 0 ? Math.round(overflowErrors / (rule.steps || 1)) : 0;
     const finalScore = Math.max(1, rule.score - penalty);
     
-    return { score: finalScore, weight: calculateRuleWeight(rule) };
+    return { score: finalScore, weight: RuleWeight.of(rule).value };
   },
 
   proportional: (rule: TestDefinition, totalElements: number, errorCount: number): ScoreResult => {
     const penalty = (rule.score / (totalElements || 1)) * errorCount;
     const finalScore = Math.max(1, rule.score - penalty);
     
-    return { score: finalScore, weight: calculateRuleWeight(rule) };
+    return { score: finalScore, weight: RuleWeight.of(rule).value };
   }
 };
 
@@ -66,33 +58,63 @@ export function generateScore(results:Partial<Record<TestKey, string>>, elementC
     score: calculateFinalScore(results, elementCounters)
   };
 }
+// The legacy never stores these counters, so the score must not see them
+const UNDEFINED_IN_LEGACY = new Set<string>([
+  "inpImgAltYes",
+  "audioAvoidsAutoPlay",
+  "inputLabel",
+  "imgAlt",
+  "areaAltYes",
+  "formSubmit",
+  "notDescListElement",
+  "notDescList",
+  "layoutElemNo",
+  "hxNone",
+]);
 
-export function calculateFinalScore(results:Partial<Record<TestKey, string>>, elementCounters: Partial<Record<TestName, number>>): string {
+export function calculateFinalScore(
+  results: Partial<Record<TestKey, string>>,
+  elementCounters: Partial<Record<TestName, number>>
+): string {
   let weightedScoreSum = 0;
   let totalWeightSum = 0;
 
-  
-  for (const [testId, _] of Object.entries(results) as [TestKey, string][]) {
+  const elems = elementCounters as Record<string, number | undefined>;
+  const readCount = (key: string): number | undefined =>
+    UNDEFINED_IN_LEGACY.has(key) ? undefined : elems[key];
+
+  for (const [testId] of Object.entries(results) as [TestKey, string][]) {
     const rule = ruleset[testId as keyof typeof ruleset];
-    
     if (!rule || rule.result === "warning") continue;
 
-    let evaluation: ScoreResult | null = null;
     const { type, elem: elemKey, test: testKey } = rule;
 
-    const elementCount = elementCounters[elemKey as TestName];
-    const testElementCount = elementCounters[testKey] || 0;
+    const elementCount = readCount(elemKey);
+    const testCount = readCount(testKey);
+    const elemOk = elemKey === "all" || elementCount !== undefined;
 
-    if (elemKey !== "all" && elementCount === undefined && type !== METRIC_TYPES.FALSE) {
-      continue;
+    let calc = false;
+    switch (type) {
+      case METRIC_TYPES.TRUE:
+      case METRIC_TYPES.DECREMENT:
+        calc = elemOk && testCount !== undefined;
+        break;
+      case METRIC_TYPES.FALSE:
+        calc = elemOk;
+        break;
+      case METRIC_TYPES.PROPORTIONAL:
+        calc = elementCount !== undefined && testCount !== undefined;
+        break;
     }
+    if (!calc) continue;
 
+    let evaluation: ScoreResult | null = null;
     switch (type) {
       case METRIC_TYPES.PROPORTIONAL:
-        evaluation = ScoreCalculators.proportional(rule, elementCount ?? 0, testElementCount);
+        evaluation = ScoreCalculators.proportional(rule, elementCount ?? 0, testCount ?? 0);
         break;
       case METRIC_TYPES.DECREMENT:
-        evaluation = ScoreCalculators.decrement(rule, testElementCount);
+        evaluation = ScoreCalculators.decrement(rule, testCount ?? 0);
         break;
       case METRIC_TYPES.TRUE:
       case METRIC_TYPES.FALSE:
@@ -115,8 +137,6 @@ export function calculateFinalScore(results:Partial<Record<TestKey, string>>, el
 
   return (weightedScoreSum / totalWeightSum).toFixed(1);
 }
-
-
 /**
  * Calculates WCAG conformance levels (A, AA, AAA) based on test results
  * @param results - Test results mapping rule IDs to results
