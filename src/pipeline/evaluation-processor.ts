@@ -4,6 +4,7 @@ import { DOMAIN_MAPPING, RuleConfig } from '../mappings/ruleset.mapping';
 import { ModuleSectionType, QualwebReport, Assertion, QualWebRuleID } from '../types/qualweb';
 import { ProcessedHtmlReport } from '../types/rules';
 import { processHtmlReport } from './report-enrichment';
+import { contentHash } from './content-hash';
 import { generateScore } from '../scoring/scoring';
 import { ExtractedEvaluationContext, extractEvaluationContext } from './report-metadata';
 
@@ -16,7 +17,8 @@ export interface RuleMetrics {
 
 export interface EvaluationProcessingResult {
     metadata: ExtractedEvaluationContext;
-    html: ProcessedHtmlReport;
+    /** hash: of the HTML before cleaning */
+    html: ProcessedHtmlReport & { hash: string };
     elementCounters: Record<string, number>;
     conformanceResults: Record<string, string>;
     assertionEvidence: Record<string, Object[]>;
@@ -84,7 +86,7 @@ export async function processEvaluation(evaluation: QualwebReport): Promise<Eval
   
   const { elements, results, nodes, metrics } = accumulator;
   const rawHtml = evaluation.system.page.dom.html;
-  const htmlProcessed = processHtmlReport(rawHtml, elements);
+  const htmlProcessed = { ...processHtmlReport(rawHtml, elements), hash: await contentHash(rawHtml) };
   const score = generateScore(results, elements);
   
   return {

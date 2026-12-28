@@ -72,6 +72,7 @@
   },
   "dependencies": {
     "css-select": "^5.2.2",
-    "htmlparser2": "^8.0.2"
+    "htmlparser2": "^8.0.2",
+    "xxhash-wasm": "^1.1.0"
   }
 }
