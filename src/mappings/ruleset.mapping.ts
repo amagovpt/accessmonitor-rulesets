@@ -1,4 +1,4 @@
-import { TestKey, TestName } from "../types";
+import { TestKey, TestName } from "../types/rules";
 import { QualWebKeyTranslator, ResultCode, QualWebRuleID } from "../types/qualweb";
 
 

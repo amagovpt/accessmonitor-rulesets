@@ -2,7 +2,7 @@
 
 AccessMonitor is an evaluation tool of web content accessibility guidelines according to the recomendation of the <a href="https://www.w3.org/TR/WCAG21/"><abbr title="World Wide Web Consortium">W3C</abbr>: <abbr title="Web Content Accessibility Guidelines, version 2.1">WCAG 2.1</abbr></a>. AccessMonitor implements the rules certified by the [ACT Rules Community Group](https://act-rules.github.io/rules/).
 
-**Last update: 30/09/2025** - This page contains the set of tests **(169 tests)** that are implemented in the AccessMonitor validator.
+**Last update: 28/12/2026** - This page contains the set of tests **(170 tests)** that are implemented in the AccessMonitor validator.
 
 ## Tests
 - [Skip Navigation Links Check](en/a_01a.md)
@@ -13,6 +13,7 @@ AccessMonitor is an evaluation tool of web content accessibility guidelines acco
 - [Missing Site Searches, Indexes, and Site Maps Check](en/a_04.md)
 - [Inadequate Link Title Check](en/a_05.md)
 - [Inadequate Adjacent Links Check](en/a_06.md)
+- [Inappropriate Grouping related links](en/a_07.md)
 - [Inadequate Identical Links Check](en/a_09.md)
 - [Links Accessible Name Check](en/a_10.md)
 - [Missing Links Accessible Name Check](en/a_11.md)
@@ -39,6 +40,7 @@ AccessMonitor is an evaluation tool of web content accessibility guidelines acco
 - [Missing Button Accessible Name Check](en/button_02.md)
 - [CSS Font And Background Color Check](en/color_01.md)
 - [Inappropriate Text-Background Contrast Check](en/color_02.md)
+- [Appropriate Text-Background Contrast Check](en/color_02b.md)
 - [Inappropriate Line Height Check](en/css_01.md)
 - [Inappropriate Zoomed Text Visibility Check](en/css_02.md)
 - [Missing Redundant Event Handlers Check](en/ehandler_02.md)
@@ -95,6 +97,7 @@ AccessMonitor is an evaluation tool of web content accessibility guidelines acco
 - [Inappropriate CSS Justified Text Check](en/justif_txt_02.md)
 - [Accessible Name Matches Visible Label Check](en/label_01.md)
 - [Inappropriate Label Element Check](en/label_02.md)
+- [Inappropriate Label Element Check (Manual Verification Required)](en/label_02b.md)
 - [Accessible Name Mismatches Visible Label Check](en/label_03.md)
 - [Banner Landmark Check](en/landmark_01.md)
 - [Inappropriate Banner Landmark Check](en/landmark_02.md)
@@ -129,8 +132,8 @@ AccessMonitor is an evaluation tool of web content accessibility guidelines acco
 - [Inappropriate Description List Elements Order Check](en/list_07.md)
 - [List Item Check](en/listitem_01.md)
 - [Inappropriate List Item Check](en/listitem_02.md)
-- [Menu Item Accessible Name Check](en/menuitem_01.md)
-- [Missing Menu Item Accessible Name Check](en/menuitem_02.md)
+- [Menu Item Accessible Name Check](en/menuItem_01.md)
+- [Missing Menu Item Accessible Name Check](en/menuItem_02.md)
 - [Inappropriate Refresh Meta Element Check](en/meta_01.md)
 - [Inappropriate Redirect Meta Element Check](en/meta_02.md)
 - [Refresh Meta Element Check](en/meta_03.md)
@@ -169,8 +172,6 @@ AccessMonitor is an evaluation tool of web content accessibility guidelines acco
 - [Container Measurements Check](en/values_02b.md)
 - [Audio Accessible Alternative Check](en/video_01.md)
 - [Visual Content Accessible Alternative Check](en/video_02.md)
-- [W3C HTML Check](en/w3c_validator_01a.md)
-- [W3C Inappropriate HTML Check](en/w3c_validator_01b.md)
 - [Inappropriate Pop-Up Windows Check](en/win_01.md)
 - [Word Spacing Check](en/word_01.md)
 - [Inappropriate Word Spacing Check](en/word_02.md)

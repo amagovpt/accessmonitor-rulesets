@@ -3,46 +3,9 @@ import { processEvaluation } from '../src/pipeline/evaluation-processor';
 import { generateScore } from '../src/scoring/scoring';
 import { QualwebReport } from '../src/types/qualweb';
 
-jest.mock('../src/tests-metadata', () => ({
-  ruleset: {
-    'RULE_PROP_01': {
-      type: 'prop',
-      elem: 'img',
-      test: 'img_fail',
-      score: 10,
-      trust: '1',
-      dis: { '5': 1 }, // Weight calc: 1 * 5 = 5. Normalized = 5/5 = 1.
-      result: 'failed'
-    },
-    // Regra Binária: Passa (10) ou Falha (0)
-    'RULE_BIN_02': {
-      type: 'true',
-      elem: 'all',
-      test: 'page_fail',
-      score: 10,
-      trust: '1',
-      dis: { '5': 1 }, 
-      result: 'passed'
-    }
-  }
-}));
+jest.mock('../src/data/tests-metadata', () => require('./mocks/pipeline.ruleset'));
 
-jest.mock('../src/mappings/ruleset.mapping', () => ({
-  DOMAIN_MAPPING: {
-    'QW-ACT-R1': {
-      baseNode: 'img',
-      hasCustomHandler: false,
-      failed: { type: 'occurrence', name: 'img_fail', key: 'RULE_PROP_01' },
-      passed: { type: 'occurrence', name: 'img_pass', key: 'RULE_PROP_01' }
-    },
-    'QW-ACT-R2': {
-      baseNode: 'html',
-      hasCustomHandler: false,
-      failed: { type: 'presence', name: 'page_fail', key: 'RULE_BIN_02' },
-      passed: { type: 'presence', name: 'page_pass', key: 'RULE_BIN_02' }
-    }
-  }
-}));
+jest.mock('../src/mappings/ruleset.mapping', () => require('./mocks/pipeline.mapping'));
 
 jest.mock('../src/mappings/custom-ruleset.mapping', () => ({
   CUSTOM_HANDLERS: {}
@@ -53,7 +16,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
     jest.clearAllMocks();
   });
 
-  it('Pipeline Completa: Deve processar report com falhas, acumular elementos e calcular score com penalização proporcional', () => {
+  it('Pipeline Completa: Deve processar report com falhas, acumular elementos e calcular score com penalização proporcional',   async () => {
     const mockReport: unknown = {
       system: { page: { dom: { html: '<html><body>...</body></html>' } } },
       modules: {
@@ -68,7 +31,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
       }
     };
 
-    const mappingResult = processEvaluation(mockReport as QualwebReport);
+    const mappingResult = await processEvaluation(mockReport as QualwebReport);
 
     expect(mappingResult.elementCounters['img']).toBe(10); // baseNode contou os resultados totais
     expect(mappingResult.elementCounters['img_fail']).toBe(4); // incrementElement funcionou
@@ -82,7 +45,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
     expect(finalScore).toEqual({"conform": "0@0@0", "score": "6.0", "totalTests": 1});
   });
 
-  it('Pipeline Completa: Deve processar report 100% passed e retornar score 10.0', () => {
+  it('Pipeline Completa: Deve processar report 100% passed e retornar score 10.0', async () => {
     const mockReport: unknown = {
       system: { page: { dom: { html: '<html></html>' } } },
       modules: {
@@ -97,7 +60,7 @@ describe('QualWeb Evaluation Pipeline (Integration)', () => {
       }
     };
 
-    const mappingResult = processEvaluation(mockReport as QualwebReport);
+    const mappingResult = await processEvaluation(mockReport as QualwebReport);
     
     // Asserção intermédia
     expect(mappingResult.elementCounters['page_pass']).toBe(1); // markPresent

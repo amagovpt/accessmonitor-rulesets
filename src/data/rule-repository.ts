@@ -1,4 +1,4 @@
-import { ruleset } from "../tests-metadata";
+import { ruleset } from "./tests-metadata";
 
 export interface RuleMetadata {
   rule_id: string;

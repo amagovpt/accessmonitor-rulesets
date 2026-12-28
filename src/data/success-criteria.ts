@@ -1,4 +1,4 @@
-import { SCSName, SCSKey, SCSRegistry } from './types';
+import { SCSName, SCSKey, SCSRegistry } from '../types/rules';
 
 export const successCriteria: SCSRegistry = {
   '1.1.1': {

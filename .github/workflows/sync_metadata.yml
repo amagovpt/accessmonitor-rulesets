@@ -54,4 +54,4 @@ jobs:
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: auto-update metadata upon markdown metadata changes"
-          file_pattern: 'src/tests-metadata.ts'
+          file_pattern: 'src/data/tests-metadata.ts'

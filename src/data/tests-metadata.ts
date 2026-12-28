@@ -1,5 +1,5 @@
 
-    import { TestRegistry } from './types';
+    import { TestRegistry } from '../types/rules';
     export const ruleset: TestRegistry = {
   "a_01a": {
     "type": "true",
@@ -2294,7 +2294,7 @@
     "scs": [
       "2.4.2"
     ],
-    "dis": "52112 ",
+    "dis": "52112",
     "result": "failed"
   },
   "title_03": {
