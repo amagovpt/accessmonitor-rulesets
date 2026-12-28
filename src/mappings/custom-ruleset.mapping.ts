@@ -1,4 +1,4 @@
-import { incrementElement, addResult, registerNode, markPresent, incrementMetric, markPresentMetric } from "../assertion.handler";
+import { incrementElement, addResult, registerNode, markPresent, incrementMetric, markPresentMetric } from "../mappings/assertion.handler";
 import { QualWebRuleID,Assertion } from "../types/qualweb";
 
 export interface ProcessingContext {

@@ -1,4 +1,4 @@
-import { TestKey, TestName } from "../types";
+import { TestKey, TestName } from "./rules";
 
 export type Verdict = 'passed' | 'warning' | 'failed' | 'inapplicable';
 

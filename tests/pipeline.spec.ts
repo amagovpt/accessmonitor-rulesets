@@ -3,7 +3,7 @@ import { processEvaluation } from '../src/pipeline/evaluation-processor';
 import { generateScore } from '../src/scoring/scoring';
 import { QualwebReport } from '../src/types/qualweb';
 
-jest.mock('../src/tests-metadata', () => ({
+jest.mock('../src/data/tests-metadata', () => ({
   ruleset: {
     'RULE_PROP_01': {
       type: 'prop',

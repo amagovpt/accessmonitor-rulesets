@@ -1,7 +1,7 @@
 
 import * as cheerio from 'cheerio';
 import { CheerioAPI } from 'cheerio/slim';
-import { ProcessedHtmlReport } from '../types';
+import { ProcessedHtmlReport } from '../types/rules';
 
 /**
  * This module provides functions to process and enrich HTML reports.

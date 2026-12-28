@@ -1,9 +1,9 @@
 import { generateScore, ScoreCalculators } from '../src/scoring/scoring';
-import { ruleset } from '../src/tests-metadata';
+import { ruleset } from '../src/data/tests-metadata';
 import { describe, it, expect, jest } from '@jest/globals';
-import { TestKey, TestName } from '../src/types';
+import { TestKey, TestName } from '../src/types/rules';
 
-jest.mock('../src/tests-metadata', () => ({
+jest.mock('../src/data/tests-metadata', () => ({
   ruleset: {
     'TEST_PROP': {
       type: 'prop',

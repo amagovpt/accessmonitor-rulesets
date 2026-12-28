@@ -1,5 +1,5 @@
-import { ruleset } from "../tests-metadata";
-import { TestDefinition, TestKey, TestName } from "../types";
+import { ruleset } from "../data/tests-metadata";
+import { TestDefinition, TestKey, TestName } from "../types/rules";
 
 const SEPARATOR = "@";
 

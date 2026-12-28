@@ -1,5 +1,5 @@
 
-    import { TestRegistry } from './types';
+    import { TestRegistry } from '../types/rules';
     export const ruleset: TestRegistry = {
   "a_01a": {
     "type": "true",

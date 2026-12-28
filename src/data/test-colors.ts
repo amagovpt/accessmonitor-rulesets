@@ -1,5 +1,5 @@
-import { TestColorsRegistry } from './types';
-import { ruleset } from '.';
+import { TestColorsRegistry } from '../types/rules';
+import { ruleset } from './tests-metadata';
 
 const resultColorMap = {
   'passed': 'G',

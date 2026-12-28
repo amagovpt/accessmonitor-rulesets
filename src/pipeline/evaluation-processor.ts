@@ -1,8 +1,8 @@
 import { CUSTOM_HANDLERS } from '../mappings/custom-ruleset.mapping';
-import { incrementElement, markPresent, addResult, registerNode, incrementMetric,markPresentMetric } from '../assertion.handler';
+import { incrementElement, markPresent, addResult, registerNode, incrementMetric,markPresentMetric } from '../mappings/assertion.handler';
 import { DOMAIN_MAPPING, RuleConfig } from '../mappings/ruleset.mapping';
 import { ModuleSectionType, QualwebReport, Assertion, QualWebRuleID } from '../types/qualweb';
-import { ProcessedHtmlReport, TestKey } from '../types';
+import { ProcessedHtmlReport, TestKey } from '../types/rules';
 import { processHtmlReport } from './report-enrichment';
 import { generateScore } from '../scoring/scoring';
 import { ExtractedEvaluationContext, extractEvaluationContext } from './report-metadata';

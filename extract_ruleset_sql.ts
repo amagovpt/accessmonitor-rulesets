@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import { ruleset } from './src/tests-metadata';
+import { ruleset } from './src/data/tests-metadata';
 import * as path from 'node:path';
 const ptRaw = JSON.parse(fs.readFileSync(path.resolve(__dirname, './locale/pt.json'), 'utf-8'));
 

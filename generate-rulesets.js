@@ -3,7 +3,7 @@ import path from 'path';
 import matter from 'gray-matter';
 
 const RULES_DIR = './en';
-const OUTPUT_FILE = './src/tests-metadata.ts';
+const OUTPUT_FILE = './src/data/tests-metadata.ts';
 
 function generateRuleset() {
   const files = fs.readdirSync(RULES_DIR);
@@ -30,7 +30,7 @@ function generateRuleset() {
   });
 
   const fileContent = `
-    import { TestRegistry } from './types';
+    import { TestRegistry } from '../types/rules';
     export const ruleset: TestRegistry = ${JSON.stringify(ruleset, null, 2)};`;
 
   fs.writeFileSync(OUTPUT_FILE, fileContent);

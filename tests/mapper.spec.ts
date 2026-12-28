@@ -10,11 +10,11 @@ import {
   markPresentMetric,
   addResult,
   registerNode,
-} from '../src/assertion.handler';
-import { getRuleMetadata } from '../src/metadata/ruleset-repository';
+} from '../src/mappings/assertion.handler';
+import { getRuleMetadata } from '../src/data/rule-repository';
 
 // Mock assertion mutators
-jest.mock('../src/assertion.handler', () => ({
+jest.mock('../src/mappings/assertion.handler', () => ({
   incrementElement: jest.fn(),
   incrementMetric: jest.fn(),
   markPresent: jest.fn(),
@@ -24,7 +24,7 @@ jest.mock('../src/assertion.handler', () => ({
 }));
 
 // Mock ruleset matching your real TestRegistry schema
-jest.mock('../src/tests-metadata', () => ({
+jest.mock('../src/data/tests-metadata', () => ({
   ruleset: {
     a_01a: {
       type: 'true',
