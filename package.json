@@ -1,6 +1,6 @@
 {
   "name": "@a12e/accessmonitor-rulesets",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "Set of tests metadata to serve AccessMonitor, AdminMonitorServer, MyMonitor and Portuguese Observatory of Web Accessibility",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -37,7 +37,7 @@
     "accessibility",
     "ARTE"
   ],
-  "author": "Filipe D\u00e1vila <57022557+Filipedavila@users.noreply.github.com>",
+  "author": "Filipe Dávila <57022557+Filipedavila@users.noreply.github.com>",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/amagovpt/accessmonitor-rulesets/issues"
