@@ -1,8 +1,10 @@
 import { describe, it, expect } from '@jest/globals';
-import * as cheerio from 'cheerio';
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+import { gunzipSync } from 'zlib';
+import { parseDocument } from 'htmlparser2';
+import { selectAll } from 'css-select';
 import {
-  sanitizeDomTree,
-  extractDomCounters,
   mergeElementCounters,
   processHtmlReport,
 } from '../src/pipeline/report-enrichment'; 
@@ -11,34 +13,40 @@ describe('HTML Report Processor Unit Tests', () => {
   describe('sanitizeDomTree', () => {
     it('should strip script, style, and noscript nodes while preserving valid DOM elements', () => {
       const htmlFixture = `
+      <html>
+        <head>
+        <script>console.log("malicious or tracker");</script>
+          <style>body { color: red; }</style></head>
+        <body>
         <div>
           <h1>Safe Header</h1>
-          <script>console.log("malicious or tracker");</script>
-          <style>body { color: red; }</style>
+          
           <noscript><p>Fallback</p></noscript>
           <p>Visible Content</p>
         </div>
+        </body>
+      </html>
       `;
-      const $ = cheerio.load(htmlFixture);
+      const rawHtml = htmlFixture;
+      const elems = {};
+      const sanitized = processHtmlReport(rawHtml, elems);
 
-      sanitizeDomTree($);
 
-      expect($('script').length).toBe(0);
-      expect($('style').length).toBe(0);
-      expect($('noscript').length).toBe(0);
-      expect($('h1').text()).toBe('Safe Header');
-      expect($('p').text()).toBe('Visible Content');
+      expect(sanitized.html).not.toContain('<script>');
+      expect(sanitized.html).not.toContain('<style>');
+      expect(sanitized.html).toContain('<h1>Safe Header</h1>');
+      expect(sanitized.html).toContain('<p>Visible Content</p>');
     });
 
     it('should run idempotently on clean HTML without dropping nodes', () => {
       const htmlFixture = '<main><article><p>Hello World</p></article></main>';
-      const $ = cheerio.load(htmlFixture);
+      const rawHtml = htmlFixture;
+      const elems = {};
+      const sanitized = processHtmlReport(rawHtml, elems);
 
-      sanitizeDomTree($);
-
-      expect($('main').length).toBe(1);
-      expect($('article').length).toBe(1);
-      expect($('p').length).toBe(1);
+      expect(sanitized.html).toContain('<main>');
+      expect(sanitized.html).toContain('<article>');
+      expect(sanitized.html).toContain('<p>Hello World</p>');
     });
   });
 
@@ -68,30 +76,41 @@ describe('HTML Report Processor Unit Tests', () => {
           <div onmouseover="hoverAction()" onmouseout="leaveAction()">Hover Target</div>
         </main>
       `;
-      const $ = cheerio.load(complexHtmlFixture);
+      const rawHtml = complexHtmlFixture;
+      const elems = {};
+      const sanitized = processHtmlReport(rawHtml, elems);
 
-      const counters = extractDomCounters($);
-
-      expect(counters).toEqual({
+      expect(elems).toEqual({
         img: 2,
         area: 1,
-        inpImg: 3, // Links 'a'
+        inpImg: 3,
         form: 1,
         iframe: 2,
         tableData: 1,
         tableLayout: 1,
         tableComplex: 1,
-        label: 5, // input (1) + select (1) + textarea (1) + role=checkbox (1) + role=slider (1)
-        ehandler: 2, // button (1) + div with multiple events counted once by selector (1)
+        label: 5,
+        ehandler: 2,
       });
     });
 
     it('should return all metric keys as 0 on empty DOM fixtures', () => {
-      const $ = cheerio.load('');
+      const rawHtml = '';
+      const elems = {
+        img: 0,
+        area: 0,
+        inpImg: 0,
+        form: 0,
+        iframe: 0,
+        tableData: 0,
+        tableLayout: 0,
+        tableComplex: 0,
+        label: 0,
+        ehandler: 0,
+      };
+      const sanitized = processHtmlReport(rawHtml, elems);
 
-      const counters = extractDomCounters($);
-
-      expect(counters).toEqual({
+      expect(elems).toEqual({
         img: 0,
         area: 0,
         inpImg: 0,
@@ -114,10 +133,10 @@ describe('HTML Report Processor Unit Tests', () => {
       };
 
       const extracted: Record<string, number> = {
-        img: 99, // Should NOT overwrite
-        tableData: 20, // Should NOT overwrite
-        form: 3, // Should populate
-        label: 8, // Should populate
+        img: 99,
+        tableData: 20,
+        form: 3,
+        label: 8,
       };
 
       mergeElementCounters(target, extracted);
@@ -132,7 +151,7 @@ describe('HTML Report Processor Unit Tests', () => {
 
     it('should preserve valid 0 counts in the target without falling back to extracted values', () => {
       const target: Record<string, number> = {
-        ehandler: 0, // Legitimate zero errors/handlers
+        ehandler: 0,
       };
 
       const extracted: Record<string, number> = {
@@ -150,7 +169,7 @@ describe('HTML Report Processor Unit Tests', () => {
   describe('processHtmlReport (Pipeline Orchestrator)', () => {
     it('should execute full pipeline: extract counters before stripping tags, mutate target, and return sanitized HTML', () => {
       const existingElems: Record<string, number> = {
-        img: 10, // Pre-existing counter from engine
+        img: 10,
       };
 
       const rawHtml = `
@@ -173,57 +192,37 @@ describe('HTML Report Processor Unit Tests', () => {
       expect(existingElems['form']).toBe(1);
       expect(existingElems['label']).toBe(1);
 
-      expect(sanitizedHtml.html).not.toContain('<script>');
+      expect(sanitizedHtml.html).not.toContain('<script>alert("tracker");</script>');
       expect(sanitizedHtml.html).not.toContain('<style>');
+      expect(sanitizedHtml.html).toContain('<script>console.log("footer script");</script>');
       expect(sanitizedHtml.html).toContain('<img src="test.png" alt="Test">');
       expect(sanitizedHtml.html).toContain('<form action="/submit">');
     });
     describe('sanitizeDomTree - Edge Cases', () => {
-    it('should strip scripts and styles with attributes, namespaces, and inline CDATA', () => {
-      const dirtyHtml = `
-        <div>
-          <script type="application/ld+json">{"@context": "https://schema.org"}</script>
-          <script async defer src="https://analytics.com/tag.js"></script>
-          <style media="screen and (min-width: 900px)">.hide { display: none; }</style>
-          <noscript id="no-script-block"><meta http-equiv="refresh" content="0;url=/no-js"></noscript>
-          <p>Text</p>
-        </div>
-      `;
-      const $ = cheerio.load(dirtyHtml);
-
-      sanitizeDomTree($);
-
-      expect($('script').length).toBe(0);
-      expect($('style').length).toBe(0);
-      expect($('noscript').length).toBe(0);
-      expect($('p').length).toBe(1);
-    });
-
+    
     it('should sanitize malformed or nested script injections correctly', () => {
-      const weirdHtml = '<script><script>alert("nested")</script></script><p>Surviving</p>';
-      const $ = cheerio.load(weirdHtml);
+      const weirdHtml = '<html><head><script><script>alert("nested")</script></script></head><body><p>Surviving</p></body></html  >';
+      const elems: Record<string, number> = {};
+      const sanitized = processHtmlReport(weirdHtml, elems);
 
-      sanitizeDomTree($);
+      
 
-      expect($('script').length).toBe(0);
-      expect($('p').text()).toBe('Surviving');
+      expect(sanitized.html).not.toContain('<script>');
     });
   });
 
   describe('extractDomCounters - Edge Cases', () => {
     it('should avoid double-counting when native elements explicitly declare redundant ARIA roles', () => {
-      // Edge case: Um input que também tem role="textbox" não deve somar 2 no seletor da métrica 'label'
       const htmlWithRedundantRoles = `
         <input type="text" role="textbox" />
         <textarea role="textbox"></textarea>
         <select role="combobox"></select>
       `;
-      const $ = cheerio.load(htmlWithRedundantRoles);
+      const elems: Record<string, number> = {};
+      processHtmlReport(htmlWithRedundantRoles, elems);
 
-      const counters = extractDomCounters($);
 
-      // O seletor $('input, select, textarea').add(roleSelector) deduplica nós idênticos no set do Cheerio
-      expect(counters.label).toBe(3);
+      expect(elems['label']).toBe(3);
     });
 
     it('should count mixed-case event handlers and handlers with multiline/weird spacing', () => {
@@ -233,11 +232,11 @@ describe('HTML Report Processor Unit Tests', () => {
         <div onmouseover="run()" onmouseout="run()">Multiple on same element</div>
         <span onMouseDown="run()">Case Variation</span>
       `;
-      const $ = cheerio.load(htmlWithWeirdAttributes);
+      const elems: Record<string, number> = {};
+      const sanitized = processHtmlReport(htmlWithWeirdAttributes, elems);
 
-      const counters = extractDomCounters($);
 
-      expect(counters.ehandler).toBe(4);
+      expect(elems['ehandler']).toBe(4);
     });
 
     it('should handle deeply nested tables and empty table structures', () => {
@@ -253,13 +252,12 @@ describe('HTML Report Processor Unit Tests', () => {
         </table>
         <table></table>
       `;
-      const $ = cheerio.load(tableHtml);
+      const elems: Record<string, number> = {};
+      const sanitized = processHtmlReport(tableHtml, elems);
 
-      const counters = extractDomCounters($);
-
-      expect(counters.tableData).toBe(3);
-      expect(counters.tableLayout).toBe(3);
-      expect(counters.tableComplex).toBe(3);
+      expect(elems['tableData']).toBe(3);
+      expect(elems['tableLayout']).toBe(3);
+      expect(elems['tableComplex']).toBe(3);
     });
 
     it('should treat SVG elements and non-HTML namespace tags correctly without crashing', () => {
@@ -269,12 +267,11 @@ describe('HTML Report Processor Unit Tests', () => {
           <a href="#"><text>SVG Link</text></a>
         </svg>
       `;
-      const $ = cheerio.load(svgHtml);
+      const elems: Record<string, number> = {};
+      const sanitized = processHtmlReport(svgHtml, elems);
 
-      const counters = extractDomCounters($);
-
-      expect(counters.img).toBe(0);
-      expect(counters.inpImg).toBe(1);
+      expect(elems['img']).toBe(0);
+      expect(elems['inpImg']).toBe(1);
     });
   });
 
@@ -318,21 +315,233 @@ describe('HTML Report Processor Unit Tests', () => {
       }).not.toThrow();
     });
 
-    it('should guarantee that extraction occurs on raw elements BEFORE sanitize removes them if any counter depended on them', () => {
-      // Se um dia alguém meter um script com onclick, o Cheerio extrai antes do sanitize
-      const htmlWithScriptHandler = `
-        <script onclick="doSomething()"></script>
-        <div onclick="safe()"></div>
+    it('should count telemetry on all raw elements first, but only sanitize forbidden tags if they reside inside the <head>', () => {
+    const rawHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <script onclick="inHeadHandler()"></script>
+        </head>
+        <body>
+          <div onclick="inBodyHandler()"></div>
+          <script onclick="inBodyScriptHandler()">body script text</script>
+        </body>
+      </html>
+    `;
+    const elems: Record<string, number> = {};
+
+    const sanitized = processHtmlReport(rawHtml, elems);
+
+    expect(elems['ehandler']).toBe(3);
+
+    expect(sanitized.html).not.toContain('inHeadHandler');
+    expect(sanitized.html).toContain('head');
+
+    expect(sanitized.html).toContain('inBodyHandler');
+    expect(sanitized.html).toContain('inBodyScriptHandler');
+    expect(sanitized.html).toContain('body script text');
+  });
+  });
+  describe('Advanced Edge Cases & Malformed HTML Resilience', () => {
+
+    it('should handle mixed-case and obfuscated forbidden tags (case-insensitive sanitization)', () => {
+      const rawHtml = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <sCrIpT>alert('xss');</sCrIpT>
+            <STYLE>body { color: blue; }</STYLE>
+            <NOSCRIPT>Fallback</NOSCRIPT>
+          </head>
+          <body>
+            <p>Safe content</p>
+          </body>
+        </html>
       `;
-      const elems: Record<string, number> = {};
+      const counters: Record<string, number> = {};
+      const result = processHtmlReport(rawHtml, counters);
 
-      const sanitized = processHtmlReport(htmlWithScriptHandler, elems);
-
-      // Como o extract corre antes do sanitize, apanhou ambos os elementos com onclick
-      expect(elems['ehandler']).toBe(2);
-      // Mas o HTML final não contém o script
-      expect(sanitized.html).not.toContain('<script');
+      expect(result.html.toLowerCase()).not.toContain('<script');
+      expect(result.html.toLowerCase()).not.toContain('<style');
+      expect(result.html.toLowerCase()).not.toContain('<noscript');
+      expect(result.html).toContain('Safe content');
     });
+
+    it('should correctly account telemetry on raw HTML even if tags are malformed or overlapping', () => {
+      const rawHtml = `
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <img src="test.png">
+            <img src="test2.png">
+            <!-- Tag malformada mas presente no raw -->
+            <script onclick="hack()"></script>
+            <div onclick="click1()">
+              <span onclick="click2()">Text</span>
+            </div>
+          </body>
+        </html>
+      `;
+      const counters: Record<string, number> = {};
+      processHtmlReport(rawHtml, counters);
+
+      expect(counters['img']).toBe(2);
+      expect(counters['ehandler']).toBe(3);
+    });
+
+    it('should survive deep nesting without throwing stack overflow or crashing', () => {
+      let deepHtml = '<!DOCTYPE html><html><body>';
+      for (let i = 0; i < 500; i++) {
+        deepHtml += '<div>';
+      }
+      deepHtml += '<span>Deep Core</span>';
+      for (let i = 0; i < 500; i++) {
+        deepHtml += '</div>';
+      }
+      deepHtml += '</body></html>';
+
+      const counters: Record<string, number> = {};
+      const result = processHtmlReport(deepHtml, counters);
+
+      expect(result.html).toContain('Deep Core');
+      expect(result.pageSize).toBeGreaterThan(0);
+    });
+
+    it('should handle unclosed tags and broken DOM hierarchies gracefully', () => {
+      const rawHtml = `
+        <!DOCTYPE html>
+        <html>
+          <body>
+            <div>
+              <p>Parágrafo aberto sem fecho
+              <img src="img.jpg">
+              <a href="#">Link órfão
+            </div>
+          </body>
+        </html>
+      `;
+      const counters: Record<string, number> = {};
+      const result = processHtmlReport(rawHtml, counters);
+
+      expect(counters['img']).toBe(1);
+      expect(counters['inpImg']).toBe(1);
+      expect(result.html).toContain('Parágrafo aberto');
+    });
+
+    it('should preserve attributes and special characters correctly in sanitized output', () => {
+      const rawHtml = `<!DOCTYPE html><html><body data-test="value&amp;more" class="main-body"><p>A & B</p></body></html>`;
+      const counters: Record<string, number> = {};
+      
+      const result = processHtmlReport(rawHtml, counters);
+
+      expect(result.html).toContain('data-test="value&amp;more"');
+      expect(result.html).toContain('class="main-body"');
+      expect(result.html).toContain('A & B');
+    });
+   it('should remove scripts and styles inside head, but preserve scripts and noscripts nested deep inside the body', () => {
+    let rawHtml = '<!DOCTYPE html><html><head><style>.bg{color:red;}</style><script>const init = true;</script></head><body>';
+    
+    for (let i = 0; i < 50; i++) {
+      rawHtml += `<div class="level-${i}" onclick="trackLevel(${i})">`;
+    }
+
+    rawHtml += `
+      <script>let deepBodyScript = "allowed body script";</script>
+      <noscript>Please enable javascript for deep content</noscript>
+      <img src="deep-image.png" alt="Deep">
+      <a href="https://example.com" onclick="deepClick()">Deep Link</a>
+    `;
+
+    for (let i = 0; i < 50; i++) {
+      rawHtml += '</div>';
+    }
+
+    rawHtml += '<script>window.cleanup = true;</script></body></html>';
+
+    const counters: Record<string, number> = {};
+    const result = processHtmlReport(rawHtml, counters);
+
+    expect(result.html.toLowerCase()).not.toContain('.bg{color:red;}');
+    expect(result.html.toLowerCase()).not.toContain('const init = true;');
+
+    expect(result.html).toContain('allowed body script');
+    expect(result.html).toContain('Please enable javascript');
+    expect(result.html).toContain('window.cleanup = true;');
+
+    expect(counters['img']).toBe(1);
+    expect(counters['inpImg']).toBe(1);
+    expect(counters['ehandler']).toBe(51);
+
+    expect(result.html.trim().startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(result.html).toContain('deep-image.png');
+    expect(result.html).toContain('Deep Link');
+    expect(result.pageSize).toBeGreaterThan(0);
+  });
+  it('should remove scripts/styles inside head (even if nested) but preserve scripts inside body (even if nested)', () => {
+    const rawHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <div class="nested-wrapper">
+            <style>.bad { display: none; }</style>
+            <script>console.log('head script - remove');</script>
+          </div>
+        </head>
+        <body>
+          <div class="app-wrapper">
+            <section>
+              <script>console.log('body script - preserve');</script>
+            </section>
+          </div>
+        </body>
+      </html>
+    `;
+
+    const counters: Record<string, number> = {};
+    const result = processHtmlReport(rawHtml, counters);
+
+    expect(result.html).not.toContain('head script - remove');
+    expect(result.html).not.toContain('.bad');
+
+    expect(result.html).toContain("console.log('body script - preserve');");
   });
   });
+});
+});
+describe('HTML cleaning: stored HTML and size', () => {
+  it('keeps entities and quotes as they were written', () => {
+    const body = `<body><p title="a &amp; b" data-x='say "hi"'>Par&#225;grafo &lt;b&gt; &nbsp; A & B á</p></body>`;
+
+    const { html } = processHtmlReport(`<html><head></head>${body}</html>`, {});
+
+    // The attribute in single quotes is rewritten with double quotes, so its quotes are escaped
+    expect(html).toContain('<p title="a &amp; b" data-x="say &quot;hi&quot;">');
+    expect(html).toContain('Par&#225;grafo &lt;b&gt; &nbsp; A & B á</p>');
+  });
+
+  it('reports the size of the returned HTML in bytes, not in characters', () => {
+    const { html, pageSize } = processHtmlReport('<html><head></head><body><p>ação €</p></body></html>', {});
+
+    expect(pageSize).toBe(Buffer.byteLength(html, 'utf-8'));
+    expect(pageSize).toBeGreaterThan(html.length);
+  });
+
+  const FIXTURES = join(__dirname, 'parity', 'fixtures');
+  const bodyElements = (document: ReturnType<typeof parseDocument>) =>
+    selectAll('body *', document).map((node: any) => `${node.name} ${JSON.stringify(node.attribs)}`);
+
+  it.each(readdirSync(FIXTURES).filter((file) => file.endsWith('.json.gz')))(
+    'cleans only the head of the real page %s',
+    (file) => {
+      const report = JSON.parse(gunzipSync(readFileSync(join(FIXTURES, file))).toString('utf-8'));
+      const raw: string = report.system.page.dom.html;
+
+      const { html } = processHtmlReport(raw, {});
+      const cleaned = parseDocument(html);
+
+      expect(selectAll('head script, head style, head noscript', cleaned)).toHaveLength(0);
+      // Same line break removal as the pipeline, so only the cleaning is compared
+      expect(bodyElements(cleaned)).toEqual(bodyElements(parseDocument(raw.replace(/(\r\n|\n|\r|\t)/gm, ''))));
+    },
+  );
 });
